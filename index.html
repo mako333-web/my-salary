@@ -98,6 +98,7 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
  <div class="dots" id="dots"></div>
  <div class="mut" id="lMsg" aria-live="polite"></div>
  <div class="pad" id="pad"></div>
+ <button type="button" id="lBio" hidden style="min-height:52px;font-weight:700">פתח עם זיהוי פנים</button>
  <button type="button" id="lForgot" class="x" style="background:none;border:0;color:var(--mut)">שכחתי את הקוד</button>
  <div id="lReset" class="card" hidden style="max-width:420px">
   <p style="margin-top:0">בלי הקוד אי אפשר לפתוח את הנתונים שבטלפון. אפשר לאפס: כל הנתונים בטלפון יימחקו, תבחר קוד חדש, ואז תוכל לטעון קובץ גיבוי ששמרת.</p>
@@ -193,6 +194,8 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
   <p class="mut" id="bMsg" aria-live="polite"></p>
   <h2>קוד נעילה</h2>
   <p class="mut">האפליקציה ננעלת כשפותחים אותה וכשחוזרים אליה אחרי דקה ברקע. הקוד שומר על הנתונים מפני מי שמחזיק את הטלפון שלך.</p>
+  <label class="chk"><input type="checkbox" id="bioOn"> פתיחה גם עם זיהוי פנים או טביעת אצבע</label>
+  <p class="mut" id="bioMsg" aria-live="polite"></p>
   <div class="row"><button type="button" id="pinChange">שינוי קוד</button><button type="button" id="lockNow">נעל עכשיו</button></div>
  </section>
 </div>
@@ -392,6 +395,7 @@ document.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if
 $('pPrev').onclick=()=>{pM--;if(pM<0){pM=11;pY--}render()};$('pNext').onclick=()=>{pM++;if(pM>11){pM=0;pY++}render()};
 
 function renderSetup(){
+  $('bioOn').checked=!!bioId();
   document.querySelectorAll('#v-setup [data-k]').forEach(i=>{if(document.activeElement===i)return;const v=set()[i.dataset.k];if(i.type==='checkbox')i.checked=!!v;else i.value=v??''});
   const t=new Date(),sp=soldierPts(t.getFullYear(),t.getMonth());
   $('soldierHint').textContent=!set().soldier?'':(set().disDate?'החודש מגיעות לך '+sp+' נקודות זיכוי נוספות כחייל משוחרר.':'הזן תאריך שחרור. עד אז אני מניח שמגיעות לך 2 נקודות.')+' גבר ששירת 23 חודשים ומעלה מקבל 2 נקודות, ו-12 עד 23 חודשים נקודה אחת, במשך 36 חודשים מהחודש שאחרי השחרור.';
@@ -422,8 +426,28 @@ function lockUI(){
   $('lTitle').textContent=stage==='unlock'?'הקלד את הקוד':stage==='new'?'בחר קוד בן 6 ספרות':'הקלד את הקוד שוב';
   $('dots').innerHTML=Array.from({length:6},(_,i)=>'<i class="'+(i<entry.length?'f':'')+'"></i>').join('');
   $('lForgot').hidden=stage!=='unlock';
+  $('lBio').hidden=!(stage==='unlock'&&bioId());
 }
-function lock(){if(!getPin()){stage='new'}else stage='unlock';entry='';$('lReset').hidden=true;$('lMsg').textContent=stage==='new'?'את הקוד תצטרך בכל פתיחה. אל תשתמש בתאריך לידה.':'';document.body.classList.add('locked');lockUI()}
+/* biometric unlock (WebAuthn platform authenticator: Face ID / fingerprint) */
+const BK='salary-bio',bioId=()=>{try{return localStorage.getItem(BK)}catch(e){return null}};
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function bioAvail(){try{return !!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}}
+async function bioEnable(){
+  const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'השכר שלי'},
+    user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'salary-app',displayName:'השכר שלי'},
+    pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
+  localStorage.setItem(BK,b64(c.rawId));
+}
+let bioBusy=false;
+async function bioUnlock(){
+  if(bioBusy||!bioId())return;bioBusy=true;
+  try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64(bioId())}],userVerification:'required',timeout:60000}});
+    if(document.body.classList.contains('locked')&&stage==='unlock')unlock()}
+  catch(e){$('lMsg').textContent='הזיהוי לא הצליח. אפשר לנסות שוב או להקליד את הקוד.'}
+  bioBusy=false;
+}
+function lock(){if(!getPin()){stage='new';try{localStorage.removeItem(BK)}catch(e){}}else stage='unlock';entry='';$('lReset').hidden=true;$('lMsg').textContent=stage==='new'?'את הקוד תצטרך בכל פתיחה. אל תשתמש בתאריך לידה.':'';document.body.classList.add('locked');lockUI();if(stage==='unlock'&&bioId())setTimeout(bioUnlock,300)}
 function unlock(){document.body.classList.remove('locked');entry='';fails=0;render()}
 function bad(msg){$('lMsg').textContent=msg;$('dots').classList.remove('shake');void $('dots').offsetWidth;$('dots').classList.add('shake');entry='';lockUI()}
 async function done(){
@@ -444,9 +468,18 @@ $('lForgot').onclick=()=>{$('lReset').hidden=false;$('lConf').value='';$('lConf'
 $('lCancel').onclick=()=>{$('lReset').hidden=true};
 $('lDoReset').onclick=()=>{if($('lConf').value.trim()!=='אפס'){$('lConf').focus();return}
   try{localStorage.removeItem('salary-state');localStorage.removeItem(PK)}catch(e){}
+  try{localStorage.removeItem(BK)}catch(e){}
   S={set:{...DEF},days:{}};fails=0;until=0;lock();$('lMsg').textContent='הנתונים נמחקו. בחר קוד חדש, ואז בהגדרות לחץ "שחזור מגיבוי".'};
 $('pinChange').onclick=()=>{stage='new';entry='';first='';document.body.classList.add('locked');$('lMsg').textContent='בחר קוד חדש';lockUI()};
 $('lockNow').onclick=lock;
+$('lBio').onclick=bioUnlock;
+$('bioOn').onchange=async e=>{
+  if(e.target.checked){
+    if(!await bioAvail()){e.target.checked=false;$('bioMsg').textContent='הטלפון או הדפדפן הזה לא תומכים בזיהוי פנים או טביעת אצבע לאתרים.';return}
+    try{await bioEnable();$('bioMsg').textContent='מעכשיו אפשר לפתוח גם עם זיהוי פנים. הקוד עדיין עובד כגיבוי.'}
+    catch(err){e.target.checked=false;$('bioMsg').textContent='ההפעלה בוטלה או נכשלה.'}
+  }else{try{localStorage.removeItem(BK)}catch(err){}$('bioMsg').textContent='זיהוי הפנים כבוי. פותחים רק עם הקוד.'}
+};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else if(hidAt&&Date.now()-hidAt>60000&&!document.body.classList.contains('locked'))lock()});
 lock();
 function render(){({today:renderToday,calendar:renderCal,salary:renderPay,setup:renderSetup})[view]()}
