@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -24,6 +24,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b0c0d);--ink:light-dark(#0d0f12,#f2f4f3);--mut:light-dark(#5f666d,#9aa3a8);--line:light-dark(#e4e7ea,#24282b);--mint:light-dark(#b8f5d0,#163d2a);--mink:light-dark(#08321c,#b8f5d0);--card:light-dark(#f6f7f8,#151719);--warn:light-dark(#b3261e,#ff8a80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html,body,button,a,input,select,label{touch-action:manipulation}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
 .wrap{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) 16px}
 header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
