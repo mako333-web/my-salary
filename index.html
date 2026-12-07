@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="השכר שלי">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0c0d" media="(prefers-color-scheme: dark)">
+<title>השכר שלי</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, precise money tool, like a good payslip.
+   IDEA: a punch clock and a payslip in one pocket card.
+   PICTURE: the mint field holding the live clock or the net pay, huge.
+   COLOUR and TYPE: black and white plus one mint field; Heebo 800 for figures, Heebo for text.
+   LAYOUT: one column up to 560px, bottom tab bar on phones, top on wide screens. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0c0d);--ink:light-dark(#0d0f12,#f2f4f3);--mut:light-dark(#5f666d,#9aa3a8);--line:light-dark(#e4e7ea,#24282b);--mint:light-dark(#b8f5d0,#163d2a);--mink:light-dark(#08321c,#b8f5d0);--card:light-dark(#f6f7f8,#151719);--warn:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+.wrap{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) 16px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-size:32px;line-height:1.05;margin:8px 0 4px;font-weight:800}
+h2{font-size:20px;margin:24px 0 8px}
+.mut{color:var(--mut);font-size:14px}
+.field{background:var(--mint);color:var(--mink);border-radius:20px;padding:22px 20px;margin:14px 0}
+.big{font-size:clamp(44px,14vw,72px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.field .lbl{font-size:15px;font-weight:500;opacity:.85}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2f8f5b;outline-offset:2px}
+.primary{width:100%;min-height:64px;font-size:20px;font-weight:700;background:var(--ink);color:var(--bg);border:0;border-radius:16px}
+.danger{color:var(--warn)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stepper{display:flex;align-items:center;gap:12px}
+.stepper b{font-size:32px;min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
+.stepper button{width:52px;font-size:24px;font-weight:700}
+.card{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpis div{background:var(--card);border-radius:14px;padding:10px 12px}
+.kpis b{display:block;font-size:20px;white-space:nowrap}
+nav{position:fixed;inset:auto 0 0 0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px max(6px,env(safe-area-inset-bottom));z-index:5}
+nav a{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;color:var(--mut);text-decoration:none;font-weight:500}
+nav a.on{color:var(--ink);background:var(--mint)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{text-align:center;font-size:13px;color:var(--mut)}
+.cal button{min-height:62px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;border-radius:10px;font-size:13px}
+.cal button .d{font-weight:700;font-size:14px}
+.cal button.has{background:var(--mint);color:var(--mink);border-color:transparent}
+.cal button.today{outline:2px solid var(--ink)}
+.cal button.off{opacity:.55}
+.monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.monthbar b{font-size:20px}
+table{width:100%;border-collapse:collapse}
+td{padding:8px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:800;border-bottom:0;font-size:18px}
+tr.sub td{color:var(--mut)}
+.bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:#2f8f5b}
+label{display:grid;gap:4px;margin:10px 0;font-size:14px;color:var(--mut)}
+label input,label select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--ink)}
+.chk{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink)}
+.chk input{width:22px;height:22px;min-height:0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;align-items:end}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:none}.seg button.on{background:var(--ink);color:var(--bg)}
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.ov.open{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px max(4vw,16px) max(18px,env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.warn{color:var(--warn);font-size:14px}
+details{margin:16px 0}summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+section[hidden]{display:none}
+@media(min-width:700px){body{padding-bottom:0;padding-top:64px}nav{inset:0 0 auto 0;border-top:0;border-bottom:1px solid var(--line);max-width:560px;margin:0 auto}.ov{align-items:center}.sheet{border-radius:20px}}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 2s ease-in-out infinite}@keyframes p{50%{opacity:.55}}}
+</style>
+</head>
+<body>
+<nav>
+ <a href="#today" data-v="today">היום</a>
+ <a href="#calendar" data-v="calendar">לוח שנה</a>
+ <a href="#salary" data-v="salary">שכר</a>
+ <a href="#setup" data-v="setup">הגדרות</a>
+</nav>
+<div class="wrap">
+ <header><h1>השכר שלי</h1><span class="mut" id="sync"></span></header>
+
+ <section id="v-today">
+  <div class="mut" id="todayDate"></div>
+  <div class="field">
+   <div class="lbl" id="clockLbl">עוד לא התחלת היום</div>
+   <div class="big" id="clock">00:00</div>
+   <div class="lbl" id="clockSub"></div>
+  </div>
+  <div id="stale" class="warn"></div>
+  <button class="primary" id="punch">מתחיל יום עבודה</button>
+  <div class="card">
+   <div class="row" style="justify-content:space-between">
+    <div><b>מכירות היום</b><div class="mut">כל עסקה שסגרת</div></div>
+    <div class="stepper"><button id="sMinus" aria-label="פחות מכירה">−</button><b id="sToday">0</b><button id="sPlus" aria-label="עוד מכירה">+</button></div>
+   </div>
+  </div>
+  <h2>החודש עד עכשיו</h2>
+  <div class="kpis">
+   <div><span class="mut">שעות</span><b id="kH">0</b></div>
+   <div><span class="mut">מכירות</span><b id="kS">0</b></div>
+   <div><span class="mut">נטו משוער</span><b id="kN">0</b></div>
+  </div>
+  <p class="mut" id="tierHint"></p>
+ </section>
+
+ <section id="v-calendar" hidden>
+  <div class="monthbar"><button id="cPrev" aria-label="חודש קודם">›</button><b id="cTitle"></b><button id="cNext" aria-label="חודש הבא">‹</button></div>
+  <div class="cal" id="cal" style="margin-top:12px"></div>
+  <p class="mut">לחיצה על יום פותחת אותו לעריכה, גם בדיעבד.</p>
+  <div class="kpis" id="cSum"></div>
+ </section>
+
+ <section id="v-salary" hidden>
+  <div class="monthbar"><button id="pPrev" aria-label="חודש קודם">›</button><b id="pTitle"></b><button id="pNext" aria-label="חודש הבא">‹</button></div>
+  <div class="row" style="margin-top:12px" id="modeRow"><div class="seg"><button data-m="now" class="on">עד היום</button><button data-m="proj">צפי לסוף החודש</button></div></div>
+  <div class="field">
+   <div class="lbl">נטו משוער</div>
+   <div class="big" id="pNet">0</div>
+   <div class="lbl" id="pGross"></div>
+  </div>
+  <div class="card" id="tierBox"></div>
+  <table id="pTable"></table>
+  <details>
+   <summary>על מה החישוב מבוסס</summary>
+   <div class="mut" id="assump"></div>
+  </details>
+ </section>
+
+ <section id="v-setup" hidden>
+  <h2>שכר</h2>
+  <div class="grid2">
+   <label>שכר לשעה (₪)<input type="number" step="0.01" data-k="rate"></label>
+   <label>הפסקה לא בתשלום (דקות)<input type="number" data-k="brk"></label>
+   <label>יום עבודה רגיל (שעות נטו)<input type="number" step="0.1" data-k="stdDay"></label>
+   <label>שעות נוספות אחרי (שעות ביום)<input type="number" step="0.1" data-k="otAfter"></label>
+   <label>נסיעות ליום (₪)<input type="number" step="0.1" data-k="travel"></label>
+  </div>
+  <h2>מס ופנסיה</h2>
+  <div class="grid2">
+   <label>נקודות זיכוי בסיס<input type="number" step="0.25" data-k="cp"></label>
+   <label>הפרשת עובד לפנסיה (%)<input type="number" step="0.5" data-k="pen"></label>
+  </div>
+  <label class="chk"><input type="checkbox" data-k="penOn"> מנכים פנסיה מהשכר</label>
+  <p class="mut">עובד חדש בלי קרן פנסיה קודמת מתחיל בדרך כלל אחרי 6 חודשים (עם הפרשה רטרואקטיבית). אם כבר יש לך קרן, אחרי 3 חודשים לכל היותר.</p>
+  <label class="chk"><input type="checkbox" data-k="soldier"> חייל משוחרר</label>
+  <div class="grid2">
+   <label>תאריך שחרור<input type="date" data-k="disDate"></label>
+   <label>חודשי שירות<input type="number" data-k="svcMonths"></label>
+  </div>
+  <p class="mut" id="soldierHint"></p>
+  <h2>מדרגות עמלה</h2>
+  <p class="mut">כשמשלימים מדרגה מקבלים את סכום סוף השורה (מכירה אחרונה במדרגה × ₪ לעסקה, למשל 10 × 110 = 1,100). כל מכירה נוספת אחרי זה משולמת לפי ₪ לעסקה של המדרגה הבאה.</p>
+  <div id="tiers"></div>
+  <h2>גיבוי</h2>
+  <p class="mut">הנתונים נשמרים רק בטלפון הזה. שמור גיבוי מדי פעם, ואם תחליף טלפון או תמחק את האפליקציה, טען אותו בחזרה.</p>
+  <div class="row"><button type="button" id="bExp">שמירת קובץ גיבוי</button><button type="button" id="bImp">שחזור מגיבוי</button><input type="file" id="fImp" accept=".json,application/json" hidden></div>
+  <p class="mut" id="bMsg" aria-live="polite"></p>
+ </section>
+</div>
+
+<div class="ov" id="ov">
+ <form class="sheet" id="ed">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0" id="edTitle"></h2><button type="button" id="edX">סגור</button></div>
+  <label>סוג היום<select id="eType"><option value="w">יום עבודה</option><option value="v">חופשה בתשלום</option><option value="s">מחלה / היעדרות</option></select></label>
+  <div class="grid2">
+   <label>שעת התחלה<input type="time" id="eS"></label>
+   <label>שעת סיום<input type="time" id="eE"></label>
+   <label>הפסקה (דקות)<input type="number" id="eB"></label>
+   <label>מכירות<input type="number" min="0" id="eSales"></label>
+  </div>
+  <label>הערה<input type="text" id="eNote"></label>
+  <p class="mut" id="eCalc"></p>
+  <div class="row"><button type="submit" class="primary" style="flex:1">שמירה</button></div>
+  <div class="row" style="margin-top:10px"><button type="button" class="danger" id="eDel">מחיקת היום</button></div>
+ </form>
+</div>
+
+<script>
+{
+const DEF={rate:40,brk:30,stdDay:7.5,otAfter:8.6,travel:0,cp:2.25,pen:6,penOn:true,soldier:true,disDate:"",svcMonths:"",tiers:[[0,110],[11,120],[21,130],[31,150],[41,160],[51,170]]};
+const LAW={cpVal:242,br:[[7010,.10],[10060,.14],[19000,.20],[25100,.31],[46690,.35],[60130,.47],[Infinity,.50]],btlLow:7703,btlMax:51910,niLo:.0104,hLo:.0323,niHi:.07,hHi:.0517};
+let S={set:{...DEF},days:{}};
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pk=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const nowHM=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const toMin=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ILS=new Intl.NumberFormat('he-IL',{style:'currency',currency:'ILS',maximumFractionDigits:0});
+const money=v=>ILS.format(Math.round(v)||0);
+const hm=h=>{const m=Math.round(h*60);return Math.floor(m/60)+':'+pad(m%60)};
+const MON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const set=()=>S.set;
+
+/* ---------- storage ---------- */
+let ref=null,writing=false,dirty=false,timer=null;
+try{const c=JSON.parse(localStorage.getItem('salary-state')||'null');if(c&&c.days)load(c)}catch(e){}
+function load(d){S={set:{...DEF,...(d.set||{})},days:{...(d.days||{})}}}
+function save(){
+  try{localStorage.setItem('salary-state',JSON.stringify(S))}catch(e){}
+  render();
+}
+async function flush(){
+  if(writing||!ref)return;writing=true;dirty=false;
+  try{await ref.set(JSON.parse(JSON.stringify(S)));$('sync').textContent='נשמר'}
+  catch(e){$('sync').textContent=e&&e.code==='quota_exceeded'?'אין מקום לשמירה':'השמירה נכשלה, נשמר במכשיר'}
+  writing=false;if(dirty)flush();
+}
+$('sync').textContent='נשמר בטלפון';
+
+/* ---------- calculations ---------- */
+function dayHours(d,live){
+  if(!d)return 0;
+  if(d.type==='v')return +set().stdDay;
+  if(d.type==='s'||!d.s)return 0;
+  const e=d.e||(live?nowHM():null);if(!e)return 0;
+  let m=toMin(e)-toMin(d.s);if(m<0)m+=1440;
+  return Math.max(0,(m-(+(d.brk??set().brk)))/60);
+}
+function dayPay(d){
+  const h=dayHours(d),o=+set().otAfter,r=+set().rate;
+  if(d&&d.type==='v')return{reg:h,o1:0,o2:0,base:h*r,ot:0};
+  const reg=Math.min(h,o),o1=Math.min(Math.max(h-o,0),2),o2=Math.max(h-o-2,0);
+  return{reg,o1,o2,base:reg*r,ot:(o1*1.25+o2*1.5)*r};
+}
+function tierFor(n){const t=[...set().tiers].sort((a,b)=>a[0]-b[0]);let cur=t[0],nx=null;for(let i=0;i<t.length;i++){if(n>=t[i][0]){cur=t[i];nx=t[i+1]||null}}return{rate:+cur[1],next:nx}}
+function commission(n){const t=[...set().tiers].sort((a,b)=>a[0]-b[0]);let base=0,prev=0;
+  for(let i=0;i<t.length;i++){const end=t[i+1]?t[i+1][0]-1:t[i][0],r=+t[i][1];if(n>=end){base=end*r;prev=end;continue}return base+(n-prev)*r}
+  return base+(n-prev)*(+t[t.length-1][1])}
+function tierEnd(n){const t=[...set().tiers].sort((a,b)=>a[0]-b[0]);for(let i=0;i<t.length;i++){const end=t[i+1]?t[i+1][0]-1:t[i][0];if(n<end)return{end,amt:end*t[i][1]}}return null}
+function soldierPts(y,m){
+  const s=set();if(!s.soldier)return 0;
+  const mo=+s.svcMonths,pts=mo?(mo>=23?2:mo>=12?1:0):2;
+  if(!s.disDate)return pts;
+  const d=pk(s.disDate),idx=(y-d.getFullYear())*12+(m-d.getMonth());
+  return idx>=1&&idx<=36?pts:0;
+}
+function bracketTax(g){let t=0,lo=0;for(const[hi,r]of LAW.br){if(g>lo)t+=(Math.min(g,hi)-lo)*r;lo=hi}return t}
+function month(y,m,proj){
+  const s=set(),pre=y+'-'+pad(m+1)+'-';let reg=0,o1=0,o2=0,base=0,ot=0,sales=0,wd=0,hours=0;
+  const today=new Date(),tk=key(today);
+  for(const[k,d]of Object.entries(S.days)){if(!k.startsWith(pre))continue;const p=dayPay(d);reg+=p.reg;o1+=p.o1;o2+=p.o2;base+=p.base;ot+=p.ot;hours+=dayHours(d);sales+=+(d.sales||0);if(d.type!=='s'&&d.type!=='v'&&dayHours(d)>0)wd++}
+  let addDays=0;
+  if(proj&&y===today.getFullYear()&&m===today.getMonth()){
+    const last=new Date(y,m+1,0).getDate(),avg=wd?sales/wd:0;
+    for(let i=today.getDate();i<=last;i++){const dt=new Date(y,m,i),k=key(dt);if(dt.getDay()>4)continue;const d=S.days[k];if(d&&(d.e||d.type!=='w'))continue;addDays++}
+    const h=+s.stdDay;reg+=addDays*Math.min(h,+s.otAfter);base+=addDays*Math.min(h,+s.otAfter)*s.rate;hours+=addDays*h;sales+=Math.round(avg*addDays);wd+=addDays;
+  }
+  const tr=tierFor(sales),comm=commission(sales),travel=wd*(+s.travel||0);
+  const gross=base+ot+comm+travel;
+  const lo=Math.min(gross,LAW.btlLow),hi=Math.max(0,Math.min(gross,LAW.btlMax)-LAW.btlLow);
+  const ni=lo*LAW.niLo+hi*LAW.niHi,health=lo*LAW.hLo+hi*LAW.hHi;
+  const pension=s.penOn?base*(+s.pen)/100:0;
+  const sp=soldierPts(y,m),pts=(+s.cp)+sp;
+  const bt=bracketTax(gross),credit=pts*LAW.cpVal,pcred=Math.min(pension,base*.07)*.35;
+  const tax=Math.max(0,bt-credit-pcred);
+  return{reg,o1,o2,base,ot,sales,wd,hours,tr,comm,travel,gross,ni,health,pension,tax,bt,credit,pcred,pts,sp,addDays,net:gross-ni-health-pension-tax};
+}
+
+/* ---------- views ---------- */
+let view='today',cY,cM,pY,pM,mode='now';
+{const d=new Date();cY=pY=d.getFullYear();cM=pM=d.getMonth()}
+function route(){const h=location.hash.slice(1);view=['today','calendar','salary','setup'].includes(h)?h:'today';
+  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!=='v-'+view);
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===view));render()}
+addEventListener('hashchange',route);
+
+function openDay(){const k=key(new Date()),d=S.days[k];if(d&&d.s&&!d.e)return k;
+  const o=Object.keys(S.days).filter(x=>S.days[x].s&&!S.days[x].e&&S.days[x].type==='w').sort().pop();return o||null}
+function renderToday(){
+  const t=new Date(),k=key(t),d=S.days[k],ok=openDay();
+  $('todayDate').textContent=t.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
+  const run=ok===k;
+  $('punch').textContent=run?'סגור יום עבודה':d&&d.e?'המשך את היום (פתח מחדש)':'מתחיל יום עבודה';
+  $('stale').textContent=ok&&ok!==k?'יום '+pk(ok).toLocaleDateString('he-IL')+' עדיין פתוח. פתח אותו בלוח השנה והזן שעת סיום.':'';
+  $('sToday').textContent=d?.sales||0;
+  tick();
+  const r=month(t.getFullYear(),t.getMonth(),false);
+  $('kH').textContent=hm(r.hours);$('kS').textContent=r.sales;$('kN').textContent=money(r.net);
+  {const te=tierEnd(r.sales);$('tierHint').textContent=te?'עוד '+(te.end-r.sales)+' מכירות להשלמת המדרגה, ואז העמלה קופצת ל-'+money(te.amt)+'.':'אתה במדרגת העמלה הגבוהה ביותר.'}
+}
+function tick(){
+  if(view!=='today')return;
+  const k=key(new Date()),d=S.days[k];
+  if(d&&d.s&&!d.e){let m=toMin(nowHM())-toMin(d.s);if(m<0)m+=1440;const sec=new Date().getSeconds();
+    $('clock').textContent=Math.floor(m/60)+':'+pad(m%60)+':'+pad(sec);$('clock').classList.add('pulse');
+    $('clockLbl').textContent='היום רץ מ-'+d.s;$('clockSub').textContent='שעות נטו אחרי הפסקה: '+hm(dayHours(d,true));}
+  else{$('clock').classList.remove('pulse');
+    if(d&&d.e){$('clock').textContent=hm(dayHours(d));$('clockLbl').textContent='יום סגור: '+d.s+'–'+d.e;$('clockSub').textContent='שכר בסיס להיום: '+money(dayPay(d).base+dayPay(d).ot)}
+    else{$('clock').textContent='0:00';$('clockLbl').textContent='עוד לא התחלת היום';$('clockSub').textContent=''}}
+}
+setInterval(tick,1000);
+$('punch').onclick=()=>{
+  const k=key(new Date()),d=S.days[k]||{type:'w',sales:0};
+  if(d.s&&!d.e){d.e=nowHM()}
+  else if(d.e){delete d.e}
+  else{d.s=nowHM();d.type='w';d.brk=+set().brk}
+  S.days[k]=d;save();
+};
+function bump(n){const k=key(new Date()),d=S.days[k]||{type:'w',sales:0};d.sales=Math.max(0,(+d.sales||0)+n);S.days[k]=d;save()}
+$('sPlus').onclick=()=>bump(1);$('sMinus').onclick=()=>bump(-1);
+
+function renderCal(){
+  $('cTitle').textContent=MON[cM]+' '+cY;
+  const first=new Date(cY,cM,1).getDay(),n=new Date(cY,cM+1,0).getDate(),tk=key(new Date());
+  let h=['א','ב','ג','ד','ה','ו','ש'].map(x=>'<div class="h">'+x+'</div>').join('')+'<div></div>'.repeat(first);
+  for(let i=1;i<=n;i++){const k=cY+'-'+pad(cM+1)+'-'+pad(i),d=S.days[k],hh=dayHours(d,true),dow=new Date(cY,cM,i).getDay();
+    let sub='';if(d){if(d.type==='v')sub='חופשה';else if(d.type==='s')sub='מחלה';else if(d.s&&!d.e)sub='פתוח';else if(hh)sub=hm(hh)}
+    h+='<button type="button" data-k="'+k+'" class="'+(d?'has ':'')+(k===tk?'today ':'')+(dow>4?'off':'')+'"><span class="d">'+i+'</span><span>'+esc(sub)+'</span>'+(d&&+d.sales?'<span>'+(+d.sales)+' מכ׳</span>':'')+'</button>'}
+  $('cal').innerHTML=h;
+  const r=month(cY,cM,false);
+  $('cSum').innerHTML='<div><span class="mut">שעות</span><b>'+hm(r.hours)+'</b></div><div><span class="mut">ימי עבודה</span><b>'+r.wd+'</b></div><div><span class="mut">מכירות</span><b>'+r.sales+'</b></div>';
+}
+$('cal').onclick=e=>{const b=e.target.closest('button[data-k]');if(b)edit(b.dataset.k)};
+$('cPrev').onclick=()=>{cM--;if(cM<0){cM=11;cY--}render()};$('cNext').onclick=()=>{cM++;if(cM>11){cM=0;cY++}render()};
+
+let ek=null;
+function edit(k){ek=k;const d=S.days[k]||{};$('edTitle').textContent=pk(k).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
+  $('eType').value=d.type||'w';$('eS').value=d.s||(S.days[k]?'':'09:00');$('eE').value=d.e||(S.days[k]?'':'17:00');$('eB').value=d.brk??set().brk;$('eSales').value=d.sales||0;$('eNote').value=d.note||'';
+  calcE();$('ov').classList.add('open')}
+function readE(){const d={type:$('eType').value,brk:+$('eB').value||0,sales:+$('eSales').value||0};if($('eS').value)d.s=$('eS').value;if($('eE').value&&d.s)d.e=$('eE').value;if($('eNote').value.trim())d.note=$('eNote').value.trim();return d}
+function calcE(){const d=readE(),p=dayPay(d);$('eCalc').textContent='שעות נטו: '+hm(dayHours(d))+(p.o1+p.o2?' (מתוכן נוספות '+hm(p.o1+p.o2)+')':'')+' · שכר שעות: '+money(p.base+p.ot)}
+$('ed').oninput=calcE;
+const close=()=>{$('ov').classList.remove('open');ek=null};
+$('edX').onclick=close;$('ov').onclick=e=>{if(e.target.id==='ov')close()};
+addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+$('ed').onsubmit=e=>{e.preventDefault();S.days[ek]=readE();close();save()};
+$('eDel').onclick=()=>{delete S.days[ek];close();save()};
+
+function renderPay(){
+  const t=new Date(),cur=pY===t.getFullYear()&&pM===t.getMonth();
+  $('pTitle').textContent=MON[pM]+' '+pY;$('modeRow').hidden=!cur;
+  document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  const r=month(pY,pM,cur&&mode==='proj'),s=set();
+  $('pNet').textContent=money(r.net);$('pGross').textContent='ברוטו '+money(r.gross)+(r.addDays?' · כולל '+r.addDays+' ימי עבודה צפויים':'');
+  const te=tierEnd(r.sales),st=[...s.tiers].sort((a,b)=>a[0]-b[0]).filter(x=>x[0]<=Math.max(r.sales,1)).pop()||s.tiers[0],from=Math.max(0,st[0]-1);
+  const pct=te?Math.min(100,(r.sales-from)/(te.end-from)*100):100;
+  $('tierBox').innerHTML='<div class="row" style="justify-content:space-between"><b>עמלה: '+money(r.comm)+'</b><span class="mut">'+r.sales+' מכירות</span></div><div class="bar" style="margin:10px 0"><i style="width:'+pct+'%"></i></div><div class="mut">'+(te?'עוד '+(te.end-r.sales)+' מכירות להשלמת המדרגה. ב-'+te.end+' מכירות העמלה תהיה '+money(te.amt)+'.':'המדרגה הגבוהה ביותר: '+(+s.tiers[s.tiers.length-1][1])+' ₪ על כל מכירה נוספת.')+'</div>';
+  const rows=[['שעות רגילות ('+hm(r.reg)+' × '+s.rate+' ₪)',r.base],
+    r.ot?['שעות נוספות ('+hm(r.o1)+' ב-125%, '+hm(r.o2)+' ב-150%)',r.ot]:null,
+    ['עמלות ('+r.sales+' מכירות)',r.comm],
+    r.travel?['החזר נסיעות ('+r.wd+' ימים)',r.travel]:null,
+    ['ברוטו',r.gross,'tot'],
+    ['מס הכנסה',-r.tax],['',0,'sub','לפני זיכויים '+money(r.bt)+' פחות '+r.pts+' נקודות זיכוי ('+money(r.credit)+')'+(r.pcred?' ופחות זיכוי פנסיה '+money(r.pcred):'')],
+    ['ביטוח לאומי',-r.ni],['מס בריאות',-r.health],
+    s.penOn?['פנסיה ('+s.pen+'% מהשכר הבסיסי, לא מהעמלות)',-r.pension]:null,
+    ['נטו',r.net,'tot']].filter(Boolean);
+  $('pTable').innerHTML=rows.map(x=>x[2]==='sub'?'<tr class="sub"><td colspan="2">'+esc(x[3])+'</td></tr>':'<tr class="'+(x[2]||'')+'"><td>'+esc(x[0])+'</td><td>'+money(x[1])+'</td></tr>').join('');
+  $('assump').innerHTML='<p>שיעורי 2026: נקודת זיכוי '+LAW.cpVal+' ₪ לחודש. מדרגות מס חודשיות: 10% עד 7,010 ₪, 14% עד 10,060, 20% עד 19,000, 31% עד 25,100, 35% עד 46,690, 47% עד 60,130, ומעליה 50%.</p><p>ביטוח לאומי ומס בריאות לעובד: 1.04% ו-3.23% עד 7,703 ₪, ומעל זה 7% ו-5.17% עד 51,910 ₪.</p><p>נקודות זיכוי החודש: '+r.pts+' (מתוכן '+r.sp+' כחייל משוחרר).</p><p>שעות נוספות: השעתיים הראשונות מעבר לסף היומי ב-125%, ומעבר לזה 150%. לפי החוזה שלך שעות נוספות צריכות אישור מראש.</p><p>זה אומדן. התלוש בפועל יכול להיות שונה בגלל תיאום מס, חגים, דמי מחלה ופריסה של שנה.</p>';
+}
+document.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(b){mode=b.dataset.m;render()}};
+$('pPrev').onclick=()=>{pM--;if(pM<0){pM=11;pY--}render()};$('pNext').onclick=()=>{pM++;if(pM>11){pM=0;pY++}render()};
+
+function renderSetup(){
+  document.querySelectorAll('#v-setup [data-k]').forEach(i=>{if(document.activeElement===i)return;const v=set()[i.dataset.k];if(i.type==='checkbox')i.checked=!!v;else i.value=v??''});
+  const t=new Date(),sp=soldierPts(t.getFullYear(),t.getMonth());
+  $('soldierHint').textContent=!set().soldier?'':(set().disDate?'החודש מגיעות לך '+sp+' נקודות זיכוי נוספות כחייל משוחרר.':'הזן תאריך שחרור. עד אז אני מניח שמגיעות לך 2 נקודות.')+' גבר ששירת 23 חודשים ומעלה מקבל 2 נקודות, ו-12 עד 23 חודשים נקודה אחת, במשך 36 חודשים מהחודש שאחרי השחרור.';
+  if(document.activeElement?.closest('#tiers'))return;
+  $('tiers').innerHTML=set().tiers.map((t,i)=>'<div class="grid2"><label>מ-מכירה מספר<input type="number" data-t="'+i+'" data-f="0" value="'+(+t[0])+'"></label><label>₪ לעסקה<input type="number" data-t="'+i+'" data-f="1" value="'+(+t[1])+'"></label></div>').join('');
+}
+$('v-setup').onchange=e=>{const i=e.target;
+  if(i.dataset.k){set()[i.dataset.k]=i.type==='checkbox'?i.checked:i.type==='number'?(i.value===''?'':+i.value):i.value;save()}
+  if(i.dataset.t){const tt=set().tiers.map(x=>[...x]);tt[+i.dataset.t][+i.dataset.f]=+i.value||0;set().tiers=tt;save()}};
+
+$('bExp').onclick=async()=>{
+  const txt=JSON.stringify(S,null,1),name='salary-backup-'+key(new Date())+'.json',f=new File([txt],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});$('bMsg').textContent='הגיבוי נשמר.';return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('bMsg').textContent='הקובץ '+name+' ירד למכשיר.'};
+$('bImp').onclick=()=>$('fImp').click();
+$('fImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!d||typeof d.days!=='object')throw 0;
+    const n=Object.keys(d.days).length;load(d);save();$('bMsg').textContent='שוחזרו '+n+' ימים מהגיבוי.'}
+  catch(err){$('bMsg').textContent='הקובץ לא נראה כמו גיבוי של האפליקציה.'}
+  e.target.value=''};
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+function render(){({today:renderToday,calendar:renderCal,salary:renderPay,setup:renderSetup})[view]()}
+route();
+}
+</script>
+</body>
+</html>
