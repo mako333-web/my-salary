@@ -77,6 +77,7 @@ label input,label select{min-height:44px;border:1px solid var(--line);border-rad
 .ov.open{display:flex}
 .sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px max(4vw,16px) max(18px,env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
 .warn{color:var(--warn);font-size:14px}
+#ntTable td{padding:10px 4px;vertical-align:middle}#ntTable td:first-child{width:36px}#ntTable .chk input{margin:0}#ntTable small{display:block;color:var(--mut)}
 details{margin:16px 0}summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
 section[hidden]{display:none}
 #lock{position:fixed;inset:0;z-index:30;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 16px max(24px,env(safe-area-inset-bottom))}
@@ -146,6 +147,13 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
   <div class="cal" id="cal" style="margin-top:12px"></div>
   <p class="mut">לחיצה על יום פותחת אותו לעריכה, גם בדיעבד.</p>
   <div class="kpis" id="cSum"></div>
+  <div class="card">
+   <b>ייבוא שעות מ-New Time</b>
+   <p class="mut" style="margin:4px 0 10px">שמור מ-New Time את דוח הנוכחות כ-PDF ובחר אותו כאן. תראה את השעות לבדיקה לפני שהן נכנסות.</p>
+   <button type="button" id="ntBtn" style="width:100%">בחירת קובץ PDF</button>
+   <input type="file" id="ntFile" accept="application/pdf,.pdf" hidden>
+   <p class="mut" id="ntMsg" aria-live="polite"></p>
+  </div>
  </section>
 
  <section id="v-salary" hidden>
@@ -216,6 +224,15 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
   <div class="row"><button type="submit" class="primary" style="flex:1">שמירה</button></div>
   <div class="row" style="margin-top:10px"><button type="button" class="danger" id="eDel">מחיקת היום</button></div>
  </form>
+</div>
+
+<div class="ov" id="ntOv">
+ <div class="sheet">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0" id="ntTitle">שעות מ-New Time</h2><button type="button" id="ntX">סגור</button></div>
+  <p class="mut" id="ntInfo"></p>
+  <table id="ntTable"></table>
+  <div class="row" style="margin-top:14px"><button type="button" class="primary" id="ntOk" style="flex:1">הכנסת השעות</button></div>
+ </div>
 </div>
 
 <script>
@@ -417,6 +434,71 @@ $('fImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     const n=Object.keys(d.days).length;load(d);save();$('bMsg').textContent='שוחזרו '+n+' ימים מהגיבוי.'}
   catch(err){$('bMsg').textContent='הקובץ לא נראה כמו גיבוי של האפליקציה.'}
   e.target.value=''};
+/* NT-PARSER-START */
+function parseNT(pages){
+  const isT=s=>/^\d{1,2}:\d{2}$/.test(s),isD=s=>/^\d{1,2}\/\d{1,2}$/.test(s);
+  let per=null,rows=[],col=null,last=null;
+  for(const items of pages){
+    const lines=[];
+    for(const it of items){const s=String(it.str||'').trim();if(!s)continue;const x=it.transform[4],y=it.transform[5];
+      let L=lines.find(l=>Math.abs(l.y-y)<3);if(!L){L={y,w:[]};lines.push(L)}L.w.push({s,x})}
+    lines.sort((a,b)=>b.y-a.y);
+    for(const L of lines){
+      if(!per)for(const w of L.w){const m=w.s.match(/(\d{1,2})\/(\d{4})/);if(m){per={m:+m[1],y:+m[2]};break}}
+      const hx=n=>{const w=L.w.find(w=>w.s===n);return w?w.x:null};
+      if(hx('כניסה')!=null&&hx('יציאה')!=null){col={s:hx('כניסה'),e:hx('יציאה'),h:hx('שעות')??hx('נוכחות')};continue}
+      const d=L.w.find(w=>isD(w.s)),ts=L.w.filter(w=>isT(w.s));
+      if(d){last={d:d.s,p:[]};rows.push(last)}
+      if(!last||!ts.length)continue;
+      const p={};
+      if(col){for(const t of ts){let best='s',bd=1e9;for(const k of ['s','e','h']){if(col[k]==null)continue;const dd=Math.abs(col[k]-t.x);if(dd<bd){bd=dd;best=k}}if(!p[best])p[best]=t.s}}
+      else{const o=[...ts].sort((a,b)=>b.x-a.x);p.s=o[0].s;if(o[1])p.e=o[1].s}
+      if(p.s||p.e)last.p.push(p);
+    }
+  }
+  if(!rows.length)return null;
+  const out=[];
+  for(const r of rows){const[dd,mm]=r.d.split('/').map(Number);let y=per?per.y:new Date().getFullYear();
+    if(per&&per.m===12&&mm===1)y++;else if(per&&per.m===1&&mm===12)y--;
+    const k=y+'-'+String(mm).padStart(2,'0')+'-'+String(dd).padStart(2,'0');
+    const ss=r.p.map(p=>p.s).filter(Boolean),ee=r.p.map(p=>p.e).filter(Boolean);
+    if(!ss.length&&!ee.length)continue;
+    out.push({k,s:ss[0]||null,e:ee.length?ee[ee.length-1]:null,n:r.p.length})}
+  return{per,rows:out};
+}
+/* NT-PARSER-END */
+let ntRows=[];
+async function ntRead(f){
+  const pdfjs=await import('./lib/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc=new URL('lib/pdf.worker.min.mjs',location.href).href;
+  const doc=await pdfjs.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,pages=[];
+  for(let i=1;i<=doc.numPages;i++)pages.push((await (await doc.getPage(i)).getTextContent()).items);
+  return parseNT(pages);
+}
+function ntDesc(d){if(!d)return'';if(d.type==='v')return'חופשה';if(d.type==='s')return'מחלה';return d.s?(d.s+'–'+(d.e||'פתוח')):''}
+$('ntBtn').onclick=()=>$('ntFile').click();
+$('ntFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  $('ntMsg').textContent='קורא את הקובץ…';
+  let r=null;try{r=await ntRead(f)}catch(err){r=null}
+  if(!r||!r.rows.length){$('ntMsg').textContent=r?'לא מצאתי בקובץ ימים עם שעות כניסה ויציאה.':'לא הצלחתי לקרוא את הקובץ. ודא שזה דוח הנוכחות מ-New Time בפורמט PDF.';return}
+  $('ntMsg').textContent='';
+  ntRows=r.rows.map(x=>{const old=S.days[x.k],same=old&&old.type!=='v'&&old.type!=='s'&&old.s===x.s&&(old.e||null)===x.e;return{...x,old,same,on:!same}});
+  const per=r.per?MON[r.per.m-1]+' '+r.per.y:'';
+  $('ntTitle').textContent='שעות מ-New Time'+(per?' · '+per:'');
+  $('ntInfo').textContent='נמצאו '+ntRows.length+' ימים עם שעות. מהשעות האלה יורדת ההפסקה הלא משולמת ('+(+set().brk)+' דק׳), כמו בשאר הימים. מכירות והערות שכבר הזנת נשארות.';
+  $('ntTable').innerHTML=ntRows.map((x,i)=>{const nd={type:'w',s:x.s||undefined,e:x.s&&x.e?x.e:undefined,brk:x.old&&x.old.brk!=null&&x.old.type==='w'?x.old.brk:+set().brk};
+    const od=ntDesc(x.old),st=x.same?'כבר מעודכן':x.old&&od?'יחליף: <span dir="ltr">'+esc(od)+'</span>':'יום חדש';
+    return'<tr><td><label class="chk" style="margin:0"><input type="checkbox" data-i="'+i+'"'+(x.on?' checked':'')+' aria-label="לייבא את '+esc(x.k)+'"></label></td><td>'+esc(pk(x.k).toLocaleDateString('he-IL',{weekday:'short',day:'numeric',month:'numeric'}))+'<small>'+st+'</small></td><td><span dir="ltr">'+esc((x.s||'?')+'–'+(x.e||'?'))+'</span><small>'+(x.s&&x.e?'נטו '+hm(dayHours(nd)):'חסרה '+(x.s?'יציאה':'כניסה'))+'</small></td></tr>'}).join('');
+  ntBtnTxt();$('ntOv').classList.add('open')};
+function ntBtnTxt(){const n=ntRows.filter(x=>x.on&&x.s).length;$('ntOk').textContent=n?'הכנסת '+n+' ימים':'אין מה להכניס';$('ntOk').disabled=!n}
+$('ntTable').onchange=e=>{const i=e.target.dataset.i;if(i!=null){ntRows[+i].on=e.target.checked;ntBtnTxt()}};
+const ntClose=()=>$('ntOv').classList.remove('open');
+$('ntX').onclick=ntClose;$('ntOv').onclick=e=>{if(e.target.id==='ntOv')ntClose()};
+$('ntOk').onclick=()=>{let n=0,last=null;
+  for(const x of ntRows){if(!x.on||!x.s)continue;const o=S.days[x.k]||{},d={...o,type:'w',s:x.s,brk:o.type==='w'&&o.brk!=null?o.brk:+set().brk,sales:+o.sales||0};
+    if(x.e)d.e=x.e;else delete d.e;S.days[x.k]=d;n++;last=x.k}
+  ntClose();if(last){const p=pk(last);cY=p.getFullYear();cM=p.getMonth()}
+  save();$('ntMsg').textContent=n?'נכנסו '+n+' ימים מ-New Time. אפשר לפתוח כל יום ולתקן.':''};
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 /* ---------- PIN lock ---------- */
