@@ -60,8 +60,10 @@ nav a.on{color:var(--ink);background:var(--mint)}
 .monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .monthbar b{font-size:20px}
 table{width:100%;border-collapse:collapse}
-td{padding:8px 0;border-bottom:1px solid var(--line)}
+td{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+td:first-child:not(:last-child){padding-left:12px}
 td:last-child{text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.sub td,tr.sub td:last-child{text-align:right;white-space:normal;font-size:13px;line-height:1.4}
 tr.tot td{font-weight:800;border-bottom:0;font-size:18px}
 tr.sub td{color:var(--mut)}
 .bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
