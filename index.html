@@ -167,6 +167,11 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
    <div class="lbl" id="pGross"></div>
   </div>
   <div class="card" id="tierBox"></div>
+  <div class="card">
+   <label>בונוס נוסף החודש (₪ ברוטו)<input type="number" min="0" step="1" inputmode="numeric" id="bonusIn" placeholder="0"></label>
+   <label>על מה הבונוס (לא חובה)<input type="text" id="bonusNote" maxlength="40" placeholder="למשל: בונוס יעד"></label>
+   <div class="mut" style="margin-top:6px">נפרד מהעמלות. נכנס לברוטו ומחויב במס, בלי הפרשה לפנסיה.</div>
+  </div>
   <table id="pTable"></table>
   <details>
    <summary>על מה החישוב מבוסס</summary>
@@ -241,7 +246,7 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
 {
 const DEF={rate:40,brk:30,stdDay:7.5,otAfter:8.6,travel:0,cp:2.25,pen:6,penOn:true,soldier:true,disDate:"",svcMonths:"",tiers:[[0,110],[11,120],[21,130],[31,150],[41,160],[51,170]]};
 const LAW={cpVal:242,br:[[7010,.10],[10060,.14],[19000,.20],[25100,.31],[46690,.35],[60130,.47],[Infinity,.50]],btlLow:7703,btlMax:51910,niLo:.0104,hLo:.0323,niHi:.07,hHi:.0517};
-let S={set:{...DEF},days:{}};
+let S={set:{...DEF},days:{},bonus:{}};
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -258,7 +263,7 @@ const set=()=>S.set;
 /* ---------- storage ---------- */
 let ref=null,writing=false,dirty=false,timer=null;
 try{const c=JSON.parse(localStorage.getItem('salary-state')||'null');if(c&&c.days)load(c)}catch(e){}
-function load(d){S={set:{...DEF,...(d.set||{})},days:{...(d.days||{})}}}
+function load(d){S={set:{...DEF,...(d.set||{})},days:{...(d.days||{})},bonus:{...(d.bonus||{})}}}
 function save(){
   try{localStorage.setItem('salary-state',JSON.stringify(S))}catch(e){}
   render();
@@ -310,14 +315,15 @@ function month(y,m,proj){
     const h=+s.stdDay;reg+=addDays*Math.min(h,+s.otAfter);base+=addDays*Math.min(h,+s.otAfter)*s.rate;hours+=addDays*h;sales+=Math.round(avg*addDays);wd+=addDays;
   }
   const tr=tierFor(sales),comm=commission(sales),travel=wd*(+s.travel||0);
-  const gross=base+ot+comm+travel;
+  const bon=(S.bonus||{})[y+'-'+pad(m+1)]||{},bonus=Math.max(0,+bon.amt||0),bonusNote=bon.note||'';
+  const gross=base+ot+comm+bonus+travel;
   const lo=Math.min(gross,LAW.btlLow),hi=Math.max(0,Math.min(gross,LAW.btlMax)-LAW.btlLow);
   const ni=lo*LAW.niLo+hi*LAW.niHi,health=lo*LAW.hLo+hi*LAW.hHi;
   const pension=s.penOn?base*(+s.pen)/100:0;
   const sp=soldierPts(y,m),pts=(+s.cp)+sp;
   const bt=bracketTax(gross),credit=pts*LAW.cpVal,pcred=Math.min(pension,base*.07)*.35;
   const tax=Math.max(0,bt-credit-pcred);
-  return{reg,o1,o2,base,ot,sales,wd,hours,tr,comm,travel,gross,ni,health,pension,tax,bt,credit,pcred,pts,sp,addDays,net:gross-ni-health-pension-tax};
+  return{reg,o1,o2,base,ot,sales,wd,hours,tr,comm,bonus,bonusNote,travel,gross,ni,health,pension,tax,bt,credit,pcred,pts,sp,addDays,net:gross-ni-health-pension-tax};
 }
 
 /* ---------- views ---------- */
@@ -402,6 +408,7 @@ function renderPay(){
   const rows=[['שעות רגילות ('+hm(r.reg)+' × '+s.rate+' ₪)',r.base],
     r.ot?['שעות נוספות ('+hm(r.o1)+' ב-125%, '+hm(r.o2)+' ב-150%)',r.ot]:null,
     ['עמלות ('+r.sales+' מכירות)',r.comm],
+    r.bonus?[(r.bonusNote?'בונוס נוסף: '+r.bonusNote:'בונוס נוסף'),r.bonus]:null,
     r.travel?['החזר נסיעות ('+r.wd+' ימים)',r.travel]:null,
     ['ברוטו',r.gross,'tot'],
     ['מס הכנסה',-r.tax],['',0,'sub','לפני זיכויים '+money(r.bt)+' פחות '+r.pts+' נקודות זיכוי ('+money(r.credit)+')'+(r.pcred?' ופחות זיכוי פנסיה '+money(r.pcred):'')],
@@ -410,7 +417,12 @@ function renderPay(){
     ['נטו',r.net,'tot']].filter(Boolean);
   $('pTable').innerHTML=rows.map(x=>x[2]==='sub'?'<tr class="sub"><td colspan="2">'+esc(x[3])+'</td></tr>':'<tr class="'+(x[2]||'')+'"><td>'+esc(x[0])+'</td><td>'+money(x[1])+'</td></tr>').join('');
   $('assump').innerHTML='<p>שיעורי 2026: נקודת זיכוי '+LAW.cpVal+' ₪ לחודש. מדרגות מס חודשיות: 10% עד 7,010 ₪, 14% עד 10,060, 20% עד 19,000, 31% עד 25,100, 35% עד 46,690, 47% עד 60,130, ומעליה 50%.</p><p>ביטוח לאומי ומס בריאות לעובד: 1.04% ו-3.23% עד 7,703 ₪, ומעל זה 7% ו-5.17% עד 51,910 ₪.</p><p>נקודות זיכוי החודש: '+r.pts+' (מתוכן '+r.sp+' כחייל משוחרר).</p><p>שעות נוספות: השעתיים הראשונות מעבר לסף היומי ב-125%, ומעבר לזה 150%. לפי החוזה שלך שעות נוספות צריכות אישור מראש.</p><p>זה אומדן. התלוש בפועל יכול להיות שונה בגלל תיאום מס, חגים, דמי מחלה ופריסה של שנה.</p>';
+  if(document.activeElement!==$('bonusIn'))$('bonusIn').value=r.bonus||'';
+  if(document.activeElement!==$('bonusNote'))$('bonusNote').value=r.bonusNote;
 }
+function saveBonus(){const k=pY+'-'+pad(pM+1),a=Math.max(0,+$('bonusIn').value||0),n=$('bonusNote').value.trim();
+  S.bonus=S.bonus||{};if(a||n)S.bonus[k]={amt:a,note:n};else delete S.bonus[k];save()}
+$('bonusIn').oninput=saveBonus;$('bonusNote').onchange=saveBonus;
 document.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(b){mode=b.dataset.m;render()}};
 $('pPrev').onclick=()=>{pM--;if(pM<0){pM=11;pY--}render()};$('pNext').onclick=()=>{pM++;if(pM>11){pM=0;pY++}render()};
 
@@ -554,7 +566,7 @@ $('lCancel').onclick=()=>{$('lReset').hidden=true};
 $('lDoReset').onclick=()=>{if($('lConf').value.trim()!=='אפס'){$('lConf').focus();return}
   try{localStorage.removeItem('salary-state');localStorage.removeItem(PK)}catch(e){}
   try{localStorage.removeItem(BK)}catch(e){}
-  S={set:{...DEF},days:{}};fails=0;until=0;lock();$('lMsg').textContent='הנתונים נמחקו. בחר קוד חדש, ואז בהגדרות לחץ "שחזור מגיבוי".'};
+  S={set:{...DEF},days:{},bonus:{}};fails=0;until=0;lock();$('lMsg').textContent='הנתונים נמחקו. בחר קוד חדש, ואז בהגדרות לחץ "שחזור מגיבוי".'};
 $('pinChange').onclick=()=>{stage='new';entry='';first='';document.body.classList.add('locked');$('lMsg').textContent='בחר קוד חדש';lockUI()};
 $('lockNow').onclick=lock;
 $('lBio').onclick=bioUnlock;
