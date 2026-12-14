@@ -44,6 +44,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .stepper b{font-size:32px;min-width:2ch;text-align:center;font-variant-numeric:tabular-nums}
 .stepper button{width:52px;font-size:24px;font-weight:700}
 .card{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
+.bseg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}.bseg button{border:0;border-radius:0;background:none;min-height:38px}.bseg button.on{background:var(--ink);color:var(--bg)}
+.tag{min-height:30px!important;padding:0 10px!important;font-size:13px;border-radius:999px!important}.tag.g,.gold{background:#f6e7b0;color:#5a4300;border-color:#e3cd7a}
 .addb{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 .blist{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.blist button{min-height:36px;padding:0 12px}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -138,7 +140,8 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
    </div>
   </div>
   <div class="card">
-   <div><b>בונוס</b><div class="mut">קיבלת בונוס? רשום את הסכום ולחץ הוסף. הוא מצטבר לעמלות החודש.</div></div>
+   <div><b>בונוס</b><div class="mut">קיבלת בונוס? בחר אם הוא למשכורת או בתו זהב, רשום את הסכום ולחץ הוסף.</div></div>
+   <div style="margin-top:10px"><div class="bseg" id="tTo" role="group" aria-label="לאן הבונוס נכנס"><button type="button" data-to="s" class="on">למשכורת</button><button type="button" data-to="g">תו זהב</button></div></div>
    <div class="row" style="margin-top:10px"><input type="number" min="0" step="1" inputmode="numeric" id="tBonus" placeholder="סכום ב-₪" style="flex:1;min-width:0"><button type="button" class="addb" id="tBonusAdd">הוסף</button></div>
    <div class="mut" id="tBonusMsg" style="margin-top:6px"></div>
   </div>
@@ -175,11 +178,13 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
   </div>
   <div class="card" id="tierBox"></div>
   <div class="card">
-   <div class="row" style="justify-content:space-between"><b>בונוסים החודש</b><b id="bTot"></b></div>
+   <div class="row" style="justify-content:space-between"><b>בונוסים החודש</b><span class="mut" id="bTot"></span></div>
    <div id="bList"></div>
    <div class="row" style="margin-top:10px"><input type="number" min="0" step="1" inputmode="numeric" id="bonusIn" placeholder="סכום ב-₪" style="flex:1;min-width:0"><input type="text" id="bonusNote" maxlength="40" placeholder="על מה (לא חובה)" style="flex:1.4;min-width:0"><button type="button" class="addb" id="bonusAdd">הוסף</button></div>
+   <div style="margin-top:8px"><div class="bseg" id="bTo" role="group" aria-label="לאן הבונוס נכנס"><button type="button" data-to="s" class="on">למשכורת</button><button type="button" data-to="g">תו זהב</button></div></div>
   </div>
   <table id="pTable"></table>
+  <div class="card gold" id="goldBox" hidden></div>
   <details>
    <summary>על מה החישוב מבוסס</summary>
    <div class="mut" id="assump"></div>
@@ -311,9 +316,9 @@ function soldierPts(y,m){
   return idx>=1&&idx<=36?pts:0;
 }
 function bonusList(y,m){const k=y+'-'+pad(m+1);let v=(S.bonus||{})[k];if(!v)return[];if(!Array.isArray(v))v=[{d:k+'-01',amt:+v.amt||0,note:v.note||''}];return v}
-function addBonus(y,m,amt,note){amt=+amt;if(!(amt>0))return false;const k=y+'-'+pad(m+1),t=new Date();
+function addBonus(y,m,amt,note,to){amt=+amt;if(!(amt>0))return false;const k=y+'-'+pad(m+1),t=new Date();
   const d=t.getFullYear()===y&&t.getMonth()===m?key(t):k+'-'+pad(new Date(y,m+1,0).getDate());
-  S.bonus=S.bonus||{};S.bonus[k]=[...bonusList(y,m),{d,amt,note:(note||'').trim()}];save();return true}
+  S.bonus=S.bonus||{};S.bonus[k]=[...bonusList(y,m),{d,amt,note:(note||'').trim(),to:to==='g'?'g':'s'}];save();return true}
 function bracketTax(g){let t=0,lo=0;for(const[hi,r]of LAW.br){if(g>lo)t+=(Math.min(g,hi)-lo)*r;lo=hi}return t}
 function month(y,m,proj){
   const s=set(),pre=y+'-'+pad(m+1)+'-';let reg=0,o1=0,o2=0,base=0,ot=0,sales=0,wd=0,hours=0;
@@ -326,7 +331,7 @@ function month(y,m,proj){
     const h=+s.stdDay;reg+=addDays*Math.min(h,+s.otAfter);base+=addDays*Math.min(h,+s.otAfter)*s.rate;hours+=addDays*h;sales+=Math.round(avg*addDays);wd+=addDays;
   }
   const tr=tierFor(sales),comm=commission(sales),travel=wd*(+s.travel||0);
-  const bl=bonusList(y,m),bonus=bl.reduce((a,b)=>a+(+b.amt||0),0);
+  const bl=bonusList(y,m),sum=f=>bl.filter(f).reduce((a,b)=>a+(+b.amt||0),0),bonus=sum(b=>b.to!=='g'),gold=sum(b=>b.to==='g'),nB=bl.filter(b=>b.to!=='g').length;
   const gross=base+ot+comm+bonus+travel;
   const lo=Math.min(gross,LAW.btlLow),hi=Math.max(0,Math.min(gross,LAW.btlMax)-LAW.btlLow);
   const ni=lo*LAW.niLo+hi*LAW.niHi,health=lo*LAW.hLo+hi*LAW.hHi;
@@ -334,7 +339,7 @@ function month(y,m,proj){
   const sp=soldierPts(y,m),pts=(+s.cp)+sp;
   const bt=bracketTax(gross),credit=pts*LAW.cpVal,pcred=Math.min(pension,base*.07)*.35;
   const tax=Math.max(0,bt-credit-pcred);
-  return{reg,o1,o2,base,ot,sales,wd,hours,tr,comm,bonus,bl,travel,gross,ni,health,pension,tax,bt,credit,pcred,pts,sp,addDays,net:gross-ni-health-pension-tax};
+  return{reg,o1,o2,base,ot,sales,wd,hours,tr,comm,bonus,gold,nB,bl,travel,gross,ni,health,pension,tax,bt,credit,pcred,pts,sp,addDays,net:gross-ni-health-pension-tax};
 }
 
 /* ---------- views ---------- */
@@ -419,7 +424,7 @@ function renderPay(){
   const rows=[['שעות רגילות ('+hm(r.reg)+' × '+s.rate+' ₪)',r.base],
     r.ot?['שעות נוספות ('+hm(r.o1)+' ב-125%, '+hm(r.o2)+' ב-150%)',r.ot]:null,
     ['עמלות ('+r.sales+' מכירות)',r.comm],
-    r.bonus?['בונוסים ('+r.bl.length+')',r.bonus]:null,
+    r.bonus?['בונוסים ('+r.nB+')',r.bonus]:null,
     r.travel?['החזר נסיעות ('+r.wd+' ימים)',r.travel]:null,
     ['ברוטו',r.gross,'tot'],
     ['מס הכנסה',-r.tax],['',0,'sub','לפני זיכויים '+money(r.bt)+' פחות '+r.pts+' נקודות זיכוי ('+money(r.credit)+')'+(r.pcred?' ופחות זיכוי פנסיה '+money(r.pcred):'')],
@@ -428,13 +433,17 @@ function renderPay(){
     ['נטו',r.net,'tot']].filter(Boolean);
   $('pTable').innerHTML=rows.map(x=>x[2]==='sub'?'<tr class="sub"><td colspan="2">'+esc(x[3])+'</td></tr>':'<tr class="'+(x[2]||'')+'"><td>'+esc(x[0])+'</td><td>'+money(x[1])+'</td></tr>').join('');
   $('assump').innerHTML='<p>שיעורי 2026: נקודת זיכוי '+LAW.cpVal+' ₪ לחודש. מדרגות מס חודשיות: 10% עד 7,010 ₪, 14% עד 10,060, 20% עד 19,000, 31% עד 25,100, 35% עד 46,690, 47% עד 60,130, ומעליה 50%.</p><p>ביטוח לאומי ומס בריאות לעובד: 1.04% ו-3.23% עד 7,703 ₪, ומעל זה 7% ו-5.17% עד 51,910 ₪.</p><p>נקודות זיכוי החודש: '+r.pts+' (מתוכן '+r.sp+' כחייל משוחרר).</p><p>שעות נוספות: השעתיים הראשונות מעבר לסף היומי ב-125%, ומעבר לזה 150%. לפי החוזה שלך שעות נוספות צריכות אישור מראש.</p><p>זה אומדן. התלוש בפועל יכול להיות שונה בגלל תיאום מס, חגים, דמי מחלה ופריסה של שנה.</p>';
-  $('bTot').textContent=money(r.bonus);
-  $('bList').innerHTML=r.bl.length?r.bl.map((b,i)=>'<div class="blist"><span>'+pk(b.d).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+(b.note?' · '+esc(b.note):'')+'</span><span class="row"><b>'+money(b.amt)+'</b><button type="button" data-bi="'+i+'" aria-label="מחק בונוס">✕</button></span></div>').join(''):'<div class="mut" style="padding:6px 0">אין עדיין בונוסים בחודש הזה.</div>';
+  $('bTot').textContent='משכורת '+money(r.bonus)+' · תו זהב '+money(r.gold);
+  $('goldBox').hidden=!r.gold;$('goldBox').innerHTML='<div class="row" style="justify-content:space-between"><b>תו זהב החודש</b><b>'+money(r.gold)+'</b></div><div style="font-size:14px;margin-top:4px">'+((r.bl.length-r.nB)===1?'בונוס אחד':(r.bl.length-r.nB)+' בונוסים')+'. לא נכנס למשכורת, לברוטו או לנטו.</div>';
+  $('bList').innerHTML=r.bl.length?r.bl.map((b,i)=>'<div class="blist"><span>'+pk(b.d).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+(b.note?' · '+esc(b.note):'')+'</span><span class="row"><button type="button" class="tag'+(b.to==='g'?' g':'')+'" data-bt="'+i+'" aria-label="החלף בין משכורת לתו זהב">'+(b.to==='g'?'תו זהב':'משכורת')+'</button><b>'+money(b.amt)+'</b><button type="button" data-bi="'+i+'" aria-label="מחק בונוס">✕</button></span></div>').join(''):'<div class="mut" style="padding:6px 0">אין עדיין בונוסים בחודש הזה.</div>';
 }
-$('bonusAdd').onclick=()=>{if(addBonus(pY,pM,$('bonusIn').value,$('bonusNote').value)){$('bonusIn').value='';$('bonusNote').value=''}};
-$('bList').onclick=e=>{const b=e.target.closest('button[data-bi]');if(!b)return;const k=pY+'-'+pad(pM+1),l=bonusList(pY,pM).filter((_,i)=>i!==+b.dataset.bi);
+const toOf=id=>$(id).querySelector('.on').dataset.to;
+document.querySelectorAll('.bseg').forEach(g=>g.onclick=e=>{const b=e.target.closest('button');if(b)g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
+$('bonusAdd').onclick=()=>{if(addBonus(pY,pM,$('bonusIn').value,$('bonusNote').value,toOf('bTo'))){$('bonusIn').value='';$('bonusNote').value=''}};
+$('bList').onclick=e=>{const k=pY+'-'+pad(pM+1),t=e.target.closest('button[data-bt]');if(t){const l=bonusList(pY,pM).map((x,i)=>i===+t.dataset.bt?{...x,to:x.to==='g'?'s':'g'}:x);S.bonus[k]=l;save();return}
+  const b=e.target.closest('button[data-bi]');if(!b)return;const l=bonusList(pY,pM).filter((_,i)=>i!==+b.dataset.bi);
   if(l.length)S.bonus[k]=l;else delete S.bonus[k];save()};
-$('tBonusAdd').onclick=()=>{const t=new Date(),v=+$('tBonus').value;if(addBonus(t.getFullYear(),t.getMonth(),v,'')){$('tBonus').value='';$('tBonusMsg').textContent='נוסף בונוס של '+money(v)+'. סה״כ בונוסים החודש: '+money(month(t.getFullYear(),t.getMonth(),false).bonus)+'.'}};
+$('tBonusAdd').onclick=()=>{const t=new Date(),v=+$('tBonus').value,to=toOf('tTo');if(addBonus(t.getFullYear(),t.getMonth(),v,'',to)){const r=month(t.getFullYear(),t.getMonth(),false);$('tBonus').value='';$('tBonusMsg').textContent='נוסף '+money(v)+(to==='g'?' לתו זהב':' למשכורת')+'. החודש: למשכורת '+money(r.bonus)+', תו זהב '+money(r.gold)+'.'}};
 document.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(b){mode=b.dataset.m;render()}};
 $('pPrev').onclick=()=>{pM--;if(pM<0){pM=11;pY--}render()};$('pNext').onclick=()=>{pM++;if(pM>11){pM=0;pY++}render()};
 
