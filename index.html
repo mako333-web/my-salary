@@ -95,7 +95,11 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
 .pad button.x{background:none;border:0;font-size:16px}
 #lMsg{min-height:24px;text-align:center}
 .shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
-@media(min-width:700px){body{padding-bottom:0;padding-top:64px}nav{inset:0 0 auto 0;border-top:0;border-bottom:1px solid var(--line);max-width:560px;margin:0 auto}.ov{align-items:center}.sheet{border-radius:20px}}
+#toast{position:fixed;inset:auto 12px calc(76px + env(safe-area-inset-bottom)) 12px;max-width:536px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px;display:none;align-items:center;gap:10px;z-index:20;font-weight:500;box-shadow:0 6px 24px rgb(0 0 0/.25)}
+#toast.show{display:flex}#toast span{flex:1}#toast button{background:none;border:1px solid currentColor;color:inherit;border-radius:10px;min-height:40px;padding:0 12px;font-weight:700}
+body.locked #toast{display:none!important}
+#lAct{background:var(--mint);color:var(--mink);border-radius:12px;padding:8px 14px;font-weight:700;text-align:center}
+@media(min-width:700px){#toast{inset:auto 12px 16px 12px}body{padding-bottom:0;padding-top:64px}nav{inset:0 0 auto 0;border-top:0;border-bottom:1px solid var(--line);max-width:560px;margin:0 auto}.ov{align-items:center}.sheet{border-radius:20px}}
 @media(prefers-reduced-motion:no-preference){.pulse{animation:p 2s ease-in-out infinite}@keyframes p{50%{opacity:.55}}}
 </style>
 </head>
@@ -103,6 +107,7 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
 <div id="lock" role="dialog" aria-label="נעילה">
  <div class="field" style="padding:14px;border-radius:50%;margin:0"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
  <h2 id="lTitle">הקלד את הקוד</h2>
+ <div id="lAct" hidden></div>
  <div class="dots" id="dots"></div>
  <div class="mut" id="lMsg" aria-live="polite"></div>
  <div class="pad" id="pad"></div>
@@ -115,6 +120,7 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
   <button type="button" id="lCancel" style="margin-top:10px">ביטול</button>
  </div>
 </div>
+<div id="toast" role="status" aria-live="polite"><span id="toastT"></span><button type="button" id="toastU" hidden>ביטול</button></div>
 <nav>
  <a href="#today" data-v="today">היום</a>
  <a href="#calendar" data-v="calendar">לוח שנה</a>
@@ -220,6 +226,8 @@ body.locked #lock{display:flex}body.locked nav,body.locked .wrap,body.locked .ov
   <p class="mut">הנתונים נשמרים רק בטלפון הזה. שמור גיבוי מדי פעם, ואם תחליף טלפון או תמחק את האפליקציה, טען אותו בחזרה.</p>
   <div class="row"><button type="button" id="bExp">שמירת קובץ גיבוי</button><button type="button" id="bImp">שחזור מגיבוי</button><input type="file" id="fImp" accept=".json,application/json" hidden></div>
   <p class="mut" id="bMsg" aria-live="polite"></p>
+  <h2>כפתורים למסך הבית</h2>
+  <p class="mut">אפשר להתחיל ולסיים משמרת, להוסיף מכירה או בונוס ישר ממסך הבית. באנדרואיד: לחיצה ארוכה על האייקון של "השכר שלי" פותחת את ארבעת הכפתורים. גרור כל כפתור למקום פנוי במסך הבית, והוא יישאר שם כאייקון. אחרי לחיצה פותחים עם הקוד או זיהוי הפנים, והפעולה מתבצעת לבד. אחרי הוספת מכירה מופיע כפתור "ביטול" למקרה של טעות.</p>
   <h2>קוד נעילה</h2>
   <p class="mut">האפליקציה ננעלת כשפותחים אותה וכשחוזרים אליה אחרי דקה ברקע. הקוד שומר על הנתונים מפני מי שמחזיק את הטלפון שלך.</p>
   <label class="chk"><input type="checkbox" id="bioOn"> פתיחה גם עם זיהוי פנים או טביעת אצבע</label>
@@ -379,7 +387,7 @@ $('punch').onclick=()=>{
   const k=key(new Date()),d=S.days[k]||{type:'w',sales:0};
   if(d.s&&!d.e){d.e=nowHM()}
   else if(d.e){delete d.e}
-  else{d.s=nowHM();d.type='w';d.brk=+set().brk}
+  else{d.s=nowHM();d.type='w';d.brk=+set().brk;d.src='w'}
   S.days[k]=d;save();
 };
 function bump(n){const k=key(new Date()),d=S.days[k]||{type:'w',sales:0};d.sales=Math.max(0,(+d.sales||0)+n);S.days[k]=d;save()}
@@ -520,9 +528,9 @@ $('ntFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
   ntRows=r.rows.map(x=>{const old=S.days[x.k],same=old&&old.type!=='v'&&old.type!=='s'&&old.s===x.s&&(old.e||null)===x.e;return{...x,old,same,on:!same}});
   const per=r.per?MON[r.per.m-1]+' '+r.per.y:'';
   $('ntTitle').textContent='שעות מ-New Time'+(per?' · '+per:'');
-  $('ntInfo').textContent='נמצאו '+ntRows.length+' ימים עם שעות. מהשעות האלה יורדת ההפסקה הלא משולמת ('+(+set().brk)+' דק׳), כמו בשאר הימים. מכירות והערות שכבר הזנת נשארות.';
+  $('ntInfo').textContent='נמצאו '+ntRows.length+' ימים עם שעות. מהשעות האלה יורדת ההפסקה הלא משולמת ('+(+set().brk)+' דק׳), כמו בשאר הימים. מכירות והערות שכבר הזנת נשארות. משמרות שרשמת בכפתורים מתעדכנות לשעות הרשמיות מ-New Time.';
   $('ntTable').innerHTML=ntRows.map((x,i)=>{const nd={type:'w',s:x.s||undefined,e:x.s&&x.e?x.e:undefined,brk:x.old&&x.old.brk!=null&&x.old.type==='w'?x.old.brk:+set().brk};
-    const od=ntDesc(x.old),st=x.same?'כבר מעודכן':x.old&&od?'יחליף: <span dir="ltr">'+esc(od)+'</span>':'יום חדש';
+    const od=ntDesc(x.old),st=x.same?'כבר מעודכן':x.old&&od?(x.old.src==='w'&&x.old.type==='w'?'נרשם בשעון':'יחליף')+': <span dir="ltr">'+esc(od)+'</span>':'יום חדש';
     return'<tr><td><label class="chk" style="margin:0"><input type="checkbox" data-i="'+i+'"'+(x.on?' checked':'')+' aria-label="לייבא את '+esc(x.k)+'"></label></td><td>'+esc(pk(x.k).toLocaleDateString('he-IL',{weekday:'short',day:'numeric',month:'numeric'}))+'<small>'+st+'</small></td><td><span dir="ltr">'+esc((x.s||'?')+'–'+(x.e||'?'))+'</span><small>'+(x.s&&x.e?'נטו '+hm(dayHours(nd)):'חסרה '+(x.s?'יציאה':'כניסה'))+'</small></td></tr>'}).join('');
   ntBtnTxt();$('ntOv').classList.add('open')};
 function ntBtnTxt(){const n=ntRows.filter(x=>x.on&&x.s).length;$('ntOk').textContent=n?'הכנסת '+n+' ימים':'אין מה להכניס';$('ntOk').disabled=!n}
@@ -530,12 +538,39 @@ $('ntTable').onchange=e=>{const i=e.target.dataset.i;if(i!=null){ntRows[+i].on=e
 const ntClose=()=>$('ntOv').classList.remove('open');
 $('ntX').onclick=ntClose;$('ntOv').onclick=e=>{if(e.target.id==='ntOv')ntClose()};
 $('ntOk').onclick=()=>{let n=0,last=null;
-  for(const x of ntRows){if(!x.on||!x.s)continue;const o=S.days[x.k]||{},d={...o,type:'w',s:x.s,brk:o.type==='w'&&o.brk!=null?o.brk:+set().brk,sales:+o.sales||0};
+  for(const x of ntRows){if(!x.on||!x.s)continue;const o=S.days[x.k]||{},d={...o,type:'w',s:x.s,brk:o.type==='w'&&o.brk!=null?o.brk:+set().brk,sales:+o.sales||0,src:'nt'};
     if(x.e)d.e=x.e;else delete d.e;S.days[x.k]=d;n++;last=x.k}
   ntClose();if(last){const p=pk(last);cY=p.getFullYear();cM=p.getMonth()}
   save();$('ntMsg').textContent=n?'נכנסו '+n+' ימים מ-New Time. אפשר לפתוח כל יום ולתקן.':''};
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+/* ---------- quick actions (home screen shortcuts) ---------- */
+const ACT_NAMES={start:'התחלת משמרת',end:'סיום משמרת',sale:'הוספת מכירה',bonus:'הוספת בונוס'};
+let pend=null,toastTm=null;
+{const q=new URLSearchParams(location.search),a=q.get('a');
+  if(ACT_NAMES[a])pend={a,amt:+q.get('amt')||0,to:q.get('to')==='g'?'g':'s'};
+  if(location.search)history.replaceState(null,'',location.pathname+'#today');}
+function toast(msg,undo){$('toastT').textContent=msg;const u=$('toastU');u.hidden=!undo;u.onclick=()=>{undo();$('toast').classList.remove('show')};
+  $('toast').classList.add('show');clearTimeout(toastTm);toastTm=setTimeout(()=>$('toast').classList.remove('show'),undo?8000:5000)}
+function runAct(p){
+  if(location.hash!=='#today')location.hash='#today';
+  const t=new Date(),k=key(t),d=S.days[k],ok=openDay();
+  const staleMsg=ok&&ok!==k?' שים לב: יום '+pk(ok).toLocaleDateString('he-IL')+' עדיין פתוח בלוח השנה.':'';
+  if(p.a==='start'){
+    if(d&&d.s&&!d.e){toast('המשמרת כבר רצה מ-'+d.s+'.');return}
+    const n=d?{...d}:{type:'w',sales:0};
+    if(n.s&&n.e&&n.type==='w'){delete n.e;S.days[k]=n;save();toast('המשמרת של היום נפתחה מחדש.'+staleMsg);return}
+    n.s=nowHM();n.type='w';n.brk=+set().brk;n.src='w';delete n.e;S.days[k]=n;save();
+    toast('המשמרת התחילה ב-'+n.s+'.'+staleMsg);return}
+  if(p.a==='end'){
+    if(d&&d.s&&!d.e){d.e=nowHM();save();toast('המשמרת נסגרה: '+d.s+'–'+d.e+', נטו '+hm(dayHours(d))+' שעות.');return}
+    toast(ok?'אין משמרת פתוחה היום. יום '+pk(ok).toLocaleDateString('he-IL')+' עדיין פתוח: פתח אותו בלוח השנה והזן שעת סיום.':'אין משמרת פתוחה עכשיו.');return}
+  if(p.a==='sale'){bump(1);const r=month(t.getFullYear(),t.getMonth(),false);
+    toast('נוספה מכירה. היום: '+(S.days[k].sales||0)+', החודש: '+r.sales+'.',()=>{bump(-1);toast('המכירה בוטלה.')});return}
+  if(p.a==='bonus'){
+    if(p.amt>0&&addBonus(t.getFullYear(),t.getMonth(),p.amt,'',p.to)){toast('נוסף בונוס של '+money(p.amt)+(p.to==='g'?' לתו הזהב.':' למשכורת.'));return}
+    setTimeout(()=>{const i=$('tBonus');i.scrollIntoView({block:'center'});i.focus()},150);toast('הקלד את סכום הבונוס ולחץ "הוסף".')}
+}
 /* ---------- PIN lock ---------- */
 const PK='salary-pin';let entry='',stage='unlock',first='',fails=0,until=0,hidAt=0;
 const getPin=()=>{try{return JSON.parse(localStorage.getItem(PK)||'null')}catch(e){return null}};
@@ -565,14 +600,14 @@ async function bioUnlock(){
   catch(e){$('lMsg').textContent='הזיהוי לא הצליח. אפשר לנסות שוב או להקליד את הקוד.'}
   bioBusy=false;
 }
-function lock(){if(!getPin()){stage='new';try{localStorage.removeItem(BK)}catch(e){}}else stage='unlock';entry='';$('lReset').hidden=true;$('lMsg').textContent=stage==='new'?'את הקוד תצטרך בכל פתיחה. אל תשתמש בתאריך לידה.':'';document.body.classList.add('locked');lockUI();if(stage==='unlock'&&bioId())setTimeout(bioUnlock,300)}
-function unlock(){document.body.classList.remove('locked');entry='';fails=0;render()}
+function lock(){if(!getPin()){stage='new';try{localStorage.removeItem(BK)}catch(e){}}else stage='unlock';entry='';$('lReset').hidden=true;$('lMsg').textContent=stage==='new'?'את הקוד תצטרך בכל פתיחה. אל תשתמש בתאריך לידה.':'';if(pend){$('lAct').textContent='אחרי הפתיחה: '+ACT_NAMES[pend.a];$('lAct').hidden=false}document.body.classList.add('locked');lockUI();if(stage==='unlock'&&bioId())setTimeout(bioUnlock,300)}
+function unlock(){document.body.classList.remove('locked');$('lAct').hidden=true;entry='';fails=0;render();if(pend&&stage==='unlock'){const p=pend;pend=null;runAct(p)}}
 function bad(msg){$('lMsg').textContent=msg;$('dots').classList.remove('shake');void $('dots').offsetWidth;$('dots').classList.add('shake');entry='';lockUI()}
 async function done(){
   if(stage==='new'){first=entry;entry='';stage='again';$('lMsg').textContent='';lockUI();return}
   if(stage==='again'){if(entry!==first){stage='new';first='';bad('הקודים לא תואמים. נסה שוב.');return}
     const salt=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
-    localStorage.setItem(PK,JSON.stringify({salt,hash:await hash(entry,salt)}));first='';unlock();return}
+    localStorage.setItem(PK,JSON.stringify({salt,hash:await hash(entry,salt)}));first='';stage='unlock';unlock();return}
   if(Date.now()<until){bad('יותר מדי ניסיונות. נסה שוב בעוד '+Math.ceil((until-Date.now())/1000)+' שניות.');return}
   const p=getPin();if(p&&await hash(entry,p.salt)===p.hash){unlock();return}
   fails++;if(fails>=5){until=Date.now()+30000*Math.pow(2,fails-5)}
