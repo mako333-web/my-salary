@@ -12,5 +12,11 @@
   {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
   {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
   {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ],
+ "shortcuts": [
+  {"name": "התחלת משמרת", "short_name": "התחלה", "url": "./?a=start#today", "icons": [{"src": "sc/start.png", "sizes": "192x192", "type": "image/png"}]},
+  {"name": "סיום משמרת", "short_name": "סיום", "url": "./?a=end#today", "icons": [{"src": "sc/end.png", "sizes": "192x192", "type": "image/png"}]},
+  {"name": "הוספת מכירה", "short_name": "מכירה +1", "url": "./?a=sale#today", "icons": [{"src": "sc/sale.png", "sizes": "192x192", "type": "image/png"}]},
+  {"name": "הוספת בונוס", "short_name": "בונוס", "url": "./?a=bonus#today", "icons": [{"src": "sc/bonus.png", "sizes": "192x192", "type": "image/png"}]}
  ]
 }
